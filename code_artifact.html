@@ -1,0 +1,1466 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ГеоАтлас ЧС — Джалал-Абадская область &amp; Кыргызстан</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              950: '#060913',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Базовые стили и кастомный скроллбар */
+    body {
+      background-color: #060913;
+      color: #f1f5f9;
+      overflow-x: hidden;
+    }
+
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b1120;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+
+    /* Плавные анимации переходов между экранами */
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(16px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .view-animate {
+      animation: fadeSlideUp 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Пульсация маркеров на карте */
+    @keyframes pulseRing {
+      0% {
+        transform: scale(0.7);
+        opacity: 0.9;
+      }
+      100% {
+        transform: scale(2.4);
+        opacity: 0;
+      }
+    }
+
+    .marker-pulse {
+      transform-origin: center;
+      transform-box: fill-box;
+      animation: pulseRing 2.2s infinite ease-out;
+    }
+
+    .marker-group {
+      cursor: pointer;
+      transition: transform 0.25s ease;
+    }
+    .marker-group:hover {
+      filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.45));
+    }
+
+    /* Сетка фона */
+    .geo-grid-bg {
+      background-image: 
+        linear-gradient(to right, rgba(30, 41, 59, 0.35) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(30, 41, 59, 0.35) 1px, transparent 1px);
+      background-size: 36px 36px;
+    }
+
+    /* Стеклянные карточки */
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(51, 65, 85, 0.6);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col geo-grid-bg selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- ВЕРХНЯЯ ПАНЕЛЬ НАВИГАЦИИ -->
+  <header class="sticky top-0 z-50 glass-panel border-b border-slate-800/90">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16">
+        <!-- Логотип -->
+        <button onclick="navigateTo('home')" class="flex items-center gap-3 text-left group focus:outline-none">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-red-600 flex items-center justify-center shadow-lg shadow-amber-500/20 group-hover:scale-105 transition-transform">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-extrabold text-base sm:text-lg tracking-tight text-white">ГеоАтлас <span class="text-amber-400">ЧС</span></span>
+              <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-red-500/15 text-red-400 border border-red-500/30">МЧС Мониторинг</span>
+            </div>
+            <p class="text-xs text-slate-400 hidden sm:block">Джалал-Абадская область &amp; Сравнительный профиль КР</p>
+          </div>
+        </button>
+
+        <!-- Навигационные вкладки (Десктоп) -->
+        <nav class="hidden md:flex items-center gap-1.5 bg-slate-900/90 p-1 rounded-xl border border-slate-800">
+          <button id="nav-home" onclick="navigateTo('home')" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all">
+            Карта и обзор
+          </button>
+          <button id="nav-locations" onclick="navigateTo('locations')" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all">
+            Все локации (9)
+          </button>
+          <button id="nav-chronicle" onclick="navigateTo('chronicle')" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all">
+            Хроника ЧС
+          </button>
+          <button id="nav-safety" onclick="navigateTo('safety')" class="nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium transition-all">
+            Памятка МЧС
+          </button>
+        </nav>
+
+        <!-- Кнопка быстрого перехода / Мобильное меню -->
+        <div class="flex items-center gap-2">
+          <button onclick="openRandomDossier()" title="Открыть случайное досье" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-xs font-medium text-slate-200 border border-slate-700 transition">
+            <span>Случайный очаг</span>
+            <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+          </button>
+          <button id="mobile-menu-btn" onclick="toggleMobileMenu()" class="md:hidden p-2 rounded-xl bg-slate-800 text-slate-200 border border-slate-700">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Мобильное выпадающее меню -->
+      <div id="mobile-menu" class="hidden md:hidden pb-4 pt-2 border-t border-slate-800 space-y-1">
+        <button onclick="navigateTo('home'); toggleMobileMenu()" class="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-200 hover:bg-slate-800">Карта и обзор</button>
+        <button onclick="navigateTo('locations'); toggleMobileMenu()" class="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-200 hover:bg-slate-800">Все локации и районы (9)</button>
+        <button onclick="navigateTo('chronicle'); toggleMobileMenu()" class="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-200 hover:bg-slate-800">Хроника реальных ЧС</button>
+        <button onclick="navigateTo('safety'); toggleMobileMenu()" class="block w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-200 hover:bg-slate-800">Памятка безопасности МЧС</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ОСНОВНОЙ КОНТЕЙНЕР ПРИЛОЖЕНИЯ (SPA VIEWS) -->
+  <main id="app-root" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+    <!-- Контент рендерится динамически через JS -->
+  </main>
+
+  <!-- ПОДВАЛ -->
+  <footer class="border-t border-slate-800/80 bg-slate-950/90 mt-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        <span>Интерактивный гео-информационный портал по природным и техногенным рискам Кыргызстана</span>
+      </div>
+      <div class="font-mono text-slate-500">
+        Единый номер экстренных служб КР: <strong class="text-red-400">112</strong> • МЧС КР: <strong class="text-amber-400">161</strong>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ДАННЫЕ И ЛОГИКА ПОРТАЛА -->
+  <script>
+    /**
+     * База данных всех локаций (8 ключевых зон Джалал-Абадской области + спецблок Чолпон-Ата / Иссык-Куль)
+     */
+    const LOCATIONS_DATA = [
+      {
+        id: 'mailuu-suu',
+        regionTag: 'Джалал-Абадская область',
+        name: 'Майлуу-Суу',
+        subtitle: 'Город уранового наследия и критических техногенных рисков',
+        category: 'Техногенные риски',
+        categoryKey: 'tech',
+        riskLevel: 'Критический',
+        riskScore: 96,
+        coords: '41.257° с.ш., 72.452° в.д.',
+        elevation: '950 – 1 200 м',
+        svgX: 395,
+        svgY: 315,
+        summary: 'Узкая горная долина, где сосредоточены 23 урановых хвостохранилища и 13 горных отвалов. Главная угроза — схождение оползня в реку с последующим размывом могильников.',
+        realEvents: [
+          {
+            year: '16 апреля 1958 г.',
+            title: 'Прорыв дамбы хвостохранилища №7',
+            desc: 'Сильные весенние ливни и подземные толчки разрушили ограждающую дамбу. Около 600 тысяч кубометров радиоактивной пульпы выплеснулось в реку Майлуу-Суу и распространилось вниз по течению в сторону Ферганской долины.'
+          },
+          {
+            year: 'Апрель 2017 г.',
+            title: 'Гигантский оползень в селе Сары-Бээ',
+            desc: 'Оползневая масса объемом около 1,75 млн кубометров сошла со склона и перекрыла русло реки Майлуу-Суу. Возникла прямая угроза образования запрудного озера и затопления соседних урановых хвостохранилищ.'
+          }
+        ],
+        geologicalFact: {
+          title: '2,9 миллиона кубометров под присмотром мира',
+          text: 'В долине реки Майлуу-Суу с 1946 по 1968 годы добывали и перерабатывали урановую руду. Сегодня здесь находится 23 хвостохранилища и 13 отвалов. Поскольку река впадает в Кара-Дарью (бассейн Сырдарьи), безопасность этого небольшого города имеет трансграничное значение для всей Центральной Азии.',
+          metrics: [
+            { label: 'Хвостохранилищ', value: '23 объекта' },
+            { label: 'Объем отходов', value: '2,9 млн м³' },
+            { label: 'Опасных участков', value: '45+ зон' }
+          ]
+        },
+        protection: [
+          'Масштабный международный проект рекультивации: самые опасные хвостохранилища (№3, №18 и др.) поэтапно переносят из поймы реки на безопасные возвышенные плато.',
+          'Строительство капитальных бетонных селезащитных дамб, дренажных штолен и обводных каналов вокруг могильников.',
+          'Круглосуточные датчики смещения грунта и раннего оповещения населения при подъеме уровня воды.'
+        ]
+      },
+      {
+        id: 'nooken-kochkor-ata',
+        regionTag: 'Джалал-Абадская область',
+        name: 'Ноокенский район и Кочкор-Ата',
+        subtitle: 'Эпицентр разрушительных ливневых селей и паводков предгорий',
+        category: 'Сели и паводки',
+        categoryKey: 'flood',
+        riskLevel: 'Критический',
+        riskScore: 92,
+        coords: '41.050° с.ш., 72.483° в.д.',
+        elevation: '620 – 890 м',
+        svgX: 382,
+        svgY: 385,
+        summary: 'Густонаселенная предгорная зона и центр нефтедобычи. Сухие русла (саи) в адырах во время ливней мгновенно превращаются в разрушительные грязекаменные потоки.',
+        realEvents: [
+          {
+            year: 'Июль 2026 г.',
+            title: 'Масштабный селевый паводок и режим ЧС',
+            desc: 'После серии аномально интенсивных ливней мощные грязекаменные потоки обрушились на город Кочкор-Ата и села Ноокенского района. В районе был введен режим ЧС: затоплено свыше 440 дворов и жилых домов, повреждены мосты, внутрихозяйственные дороги и соцобъекты.'
+          },
+          {
+            year: 'Май – Июнь 2024 г.',
+            title: 'Перелив ирригационных каналов и подтопление адыров',
+            desc: 'Потоки с предгорий заилили коллекторно-дренажную сеть, вызвав подтопление сельхозугодий и приусадебных участков в нескольких айыльных аймаках.'
+          }
+        ],
+        geologicalFact: {
+          title: 'Эффект «глиняной воронки» адыров',
+          text: 'Предгорные холмы (адыры) вокруг Кочкор-Аты и Ноокена сложены плотными суглинками и галечниками, почти лишенными густого древесного покрова. При сильном дожде вода не успевает впитываться в почву: за 15–20 минут сотни мелких ручьев сливаются в один вал грязи и камней высотой до 2–3 метров.',
+          metrics: [
+            { label: 'Скорость потока', value: 'до 5–7 м/с' },
+            { label: 'Затоплено в 2026 г.', value: '440+ дворов' },
+            { label: 'Пик опасности', value: 'Май – Июль' }
+          ]
+        },
+        protection: [
+          'Механическая очистка и углубление селеотводных каналов (саев) силами МЧС до начала весеннего сезона.',
+          'Укрепление берегов габионными сетками и бетонными плитами в черте города Кочкор-Ата.',
+          'Правило для жителей: при получении СМС от МЧС о ливнях немедленно отключать газ/электричество и подниматься на возвышенность.'
+        ]
+      },
+      {
+        id: 'suzak',
+        regionTag: 'Джалал-Абадская область',
+        name: 'Сузакский район (Аю-Сай, Кыз-Кол)',
+        subtitle: 'Главная оползневая зона страны на южных склонах Ферганского хребта',
+        category: 'Оползни и обвалы',
+        categoryKey: 'landslide',
+        riskLevel: 'Критический',
+        riskScore: 95,
+        coords: '40.900° с.ш., 72.900° в.д.',
+        elevation: '800 – 1 650 м',
+        svgX: 525,
+        svgY: 425,
+        summary: 'Лидер Кыргызстана по количеству активных оползней. Сотни участков находятся под постоянным наблюдением из-за коварных лёссовых грунтов.',
+        realEvents: [
+          {
+            year: 'Октябрь 2026 г.',
+            title: 'Сейсмические трещины и активизация склонов',
+            desc: 'После серии ощутимых подземных толчков осенью 2026 года в ряде школ и жилых домов Сузакского района зафиксированы сквозные трещины в стенах, а на увлажненных склонах возобновилось движение грунта.'
+          },
+          {
+            year: '2017 – 2025 гг.',
+            title: 'Трагедия в Аю-Сае и массовое переселение',
+            desc: 'Сход гигантских оползней в айыльном аймаке Кыз-Кол стал переломным моментом: МЧС усилило принудительный мониторинг, выдав сотни предписаний на отселение семей из опасных зон с выделением новых земельных участков.'
+          }
+        ],
+        geologicalFact: {
+          title: 'Коварство лёссовых пород: от скалы до жидкой грязи',
+          text: 'Склоны Сузакского района покрыты мощным слоем лёсса (до 20–40 метров). В сухом виде пористый лёсс способен держать вертикальные обрывы. Но при обильном таянии снега или ливнях вода проникает до водоупорного слоя глины, превращая подошву склона в скользкую смазку — миллионы тонн земли срываются вниз почти бесшумно.',
+          metrics: [
+            { label: 'Опасных участков', value: '310+ зон' },
+            { label: 'Толщина лёсса', value: 'до 40 м' },
+            { label: 'Скорость схода', value: 'до 10 м/с' }
+          ]
+        },
+        protection: [
+          'Превентивная разгрузка оползнеопасных склонов тяжелой техникой МЧС (снятие верхней массы грунта).',
+          'Запрет на бесконтрольный полив огородов на крутых склонах и отвод талых вод через лотки.',
+          'Своевременный переезд жителей в безопасные населенные пункты по государственным сертификатам.'
+        ]
+      },
+      {
+        id: 'bazar-korgon-arstanbap',
+        regionTag: 'Джалал-Абадская область',
+        name: 'Базар-Коргон и Арстанбап',
+        subtitle: 'Реликтовые ореховые леса как природный щит против стихии',
+        category: 'Оползни и обвалы',
+        categoryKey: 'landslide',
+        riskLevel: 'Высокий',
+        riskScore: 84,
+        coords: '41.267° с.ш., 72.933° в.д.',
+        elevation: '730 – 2 200 м',
+        svgX: 515,
+        svgY: 310,
+        summary: 'Уникальный горно-лесной район. Внизу — интенсивное земледелие и риски летних селей по реке Кара-Ункюр, вверху — крупнейший в мире массив дикого грецкого ореха.',
+        realEvents: [
+          {
+            year: 'Июль 2024 г. и Осень 2026 г.',
+            title: 'Летние селевые потоки и сейсмический отклик',
+            desc: 'В июле 2024 года ливни в предгорьях Базар-Коргона вызвали сход мощных селей, повредивших дороги и мосты в направлении Арстанбапа. Осенью 2026 года землетрясение вызвало локальные камнепады на горных серпантинах и трещины в старых постройках.'
+          },
+          {
+            year: 'Ежегодный фактор',
+            title: 'Паводки на реке Кара-Ункюр',
+            desc: 'Бурное таяние снегов на Бабаш-Атинском хребте в июне–июле приводит к резкому подъему уровня воды в реке Кара-Ункюр и размыву береговых линий.'
+          }
+        ],
+        geologicalFact: {
+          title: 'Корневая система Арстанбапа — живая инженерная плотина',
+          text: 'Реликтовые орехово-плодовые леса Арстанбапа (возрастом около 50 миллионов лет) выполняют колоссальную противооползневую работу. Мощная разветвленная корневая система вековых ореховых деревьев сшивает горный грунт и впитывает тысячи тонн дождевой воды. Там, где лес сохранен, оползни практически не образуются.',
+          metrics: [
+            { label: 'Площадь лесов', value: '600+ тыс. га' },
+            { label: 'Возраст экосистемы', value: '~50 млн лет' },
+            { label: 'Водопады Арстанбапа', value: '80 м и 35 м' }
+          ]
+        },
+        protection: [
+          'Строгий мораторий на вырубку реликтовых лесов и программы лесовосстановления на оголенных склонах.',
+          'Берегоукрепительные работы вдоль реки Кара-Ункюр для защиты сел и сельхозугодий.',
+          'Туристам в Арстанбапе рекомендуется избегать прогулок у подножия водопадов и крутых скал во время сильного дождя.'
+        ]
+      },
+      {
+        id: 'sary-chelek',
+        regionTag: 'Джалал-Абадская область (Аксы)',
+        name: 'Озеро Сары-Челек (Аксыйский район)',
+        subtitle: 'Высокогорная жемчужина, рожденная гигантским землетрясением',
+        category: 'Сейсмичность',
+        categoryKey: 'seismic',
+        riskLevel: 'Высокий',
+        riskScore: 86,
+        coords: '41.883° с.ш., 71.950° в.д.',
+        elevation: '1 873 м',
+        svgX: 295,
+        svgY: 185,
+        summary: 'Биосферный заповедник на стыке Чаткальского и Атойнокского хребтов. Зона высочайшей сейсмической активности в истории Центральной Азии.',
+        realEvents: [
+          {
+            year: '2 ноября 1946 г.',
+            title: 'Катастрофическое Чаткальское землетрясение (9–10 баллов)',
+            desc: 'Одно из мощнейших землетрясений XX века в регионе (магнитуда 7,5). В горах вокруг Сары-Челека образовались гигантские трещины длиной до 300 метров и провалы глубиной до 20 метров. Скальные обвалы перекрыли несколько горных рек.'
+          },
+          {
+            year: '2022 – 2026 гг.',
+            title: 'Селевые выносы в Аксыйском районе',
+            desc: 'В соседних селах Аксыйского района (Кербен, Кашка-Суу) весенне-летние ливни регулярно провоцируют быстрые горные сели, размывающие мосты и горные трассы.'
+          }
+        ],
+        geologicalFact: {
+          title: 'Озеро, созданное катастрофой 10 000 лет назад',
+          text: 'Сары-Челек — классическое завальное озеро. Несколько тысячелетий назад чудовищное по силе землетрясение обрушило гигантский скальный массив, который намертво перегородил реку Ходжа-Ата естественной плотиной высотой более 200 метров. Глубина озера достигает 234 метров (третье по глубине в Центральной Азии).',
+          metrics: [
+            { label: 'Глубина озера', value: '234 метра' },
+            { label: 'Землетрясение 1946 г.', value: 'М 7.5 (9–10 б.)' },
+            { label: 'Высота плотины', value: '> 200 м' }
+          ]
+        },
+        protection: [
+          'Постоянный сейсмологический мониторинг станции Института сейсмологии НАН КР.',
+          'Строгий заповедный режим (запрет капитального строительства в опасной береговой и завальной зоне).',
+          'Контроль состояния естественной перемычки озера и горных дорог в ущелье Ходжа-Ата.'
+        ]
+      },
+      {
+        id: 'toktogul-highway',
+        regionTag: 'Джалал-Абадская область',
+        name: 'Токтогульский каскад и трасса Бишкек — Ош',
+        subtitle: 'Главная энергетическая и транспортная артерия Кыргызстана',
+        category: 'Оползни и обвалы',
+        categoryKey: 'landslide',
+        riskLevel: 'Высокий',
+        riskScore: 88,
+        coords: '41.750° с.ш., 72.816° в.д.',
+        elevation: '900 – 3 180 м',
+        svgX: 485,
+        svgY: 165,
+        summary: 'Стратегический узел: Токтогульская ГЭС, каскад водохранилищ на реке Нарын и единственная круглогодичная автодорога, связывающая Север и Юг страны.',
+        realEvents: [
+          {
+            year: 'Зима – Весна (ежегодно)',
+            title: 'Снежные лавины в ущелье Чычкан и на перевале Ала-Бель',
+            desc: 'Сход крупных лавин объемом до десятков тысяч кубометров периодически перекрывает трассу Бишкек — Ош (246–255 км). Для расчистки завалов задействуется тяжелая техника и артиллерийские расчеты принудительного спуска лавин.'
+          },
+          {
+            year: 'Весна – Осень',
+            title: 'Камнепады в узком каньоне реки Нарын',
+            desc: 'На участке от Таш-Кумыра до Кара-Куля отвесные скалы нависают прямо над дорожным полотном, создавая риск обвалов после дождей и ночных заморозков.'
+          }
+        ],
+        geologicalFact: {
+          title: 'Уникальная арочно-гравитационная плотина в 9-балльной зоне',
+          text: 'Плотина Токтогульской ГЭС высотой 215 метров зажата в узком скальном каньоне реки Нарын. Она спроектирована с учетом 9-балльной сейсмичности: специальный деформационный шов позволяет бетонной конструкции «дышать» при подземных толчках, а водохранилище объемом 19,5 млрд куб. м сглаживает катастрофические паводки Нарына.',
+          metrics: [
+            { label: 'Высота плотины', value: '215 метров' },
+            { label: 'Объем водохранилища', value: '19,5 км³' },
+            { label: 'Мощность ГЭС', value: '1 200 МВт' }
+          ]
+        },
+        protection: [
+          'Круглосуточные посты МЧС в ущелье Чычкан и городе Кара-Куль с запасом ГСМ и пунктов обогрева.',
+          'Противолавинные галереи, камнеулавливающие сетки и регулярный обстрел лавиноопасных очагов.',
+          'Обязательное соблюдение дистанции 500 метров между автомобилями при проезде лавиноопасных участков.'
+        ]
+      },
+      {
+        id: 'ala-buka',
+        regionTag: 'Джалал-Абадская область',
+        name: 'Ала-Букинский район (Совет-Сай)',
+        subtitle: 'Орографический барьер и стремительные горные сели',
+        category: 'Сели и паводки',
+        categoryKey: 'flood',
+        riskLevel: 'Высокий',
+        riskScore: 83,
+        coords: '41.408° с.ш., 71.463° в.д.',
+        elevation: '1 150 – 2 400 м',
+        svgX: 185,
+        svgY: 280,
+        summary: 'Западные ворота области у подножия Чаткальского хребта. Известен резкими локальными ливнями и быстрыми селевыми потоками.',
+        realEvents: [
+          {
+            year: 'Май и Июль 2026 г.',
+            title: 'Сход селей по руслу Ак-Ата и подтопление сел',
+            desc: 'Аномальные грозовые ливни в мае и июле 2026 года вызвали резкий подъем воды в реках Ала-Бука и Ак-Ата. Селевые массы размыли участки автодорог, повредили береговые дамбы и подтопили приусадебные участки.'
+          },
+          {
+            year: 'Лето 2023 – 2025 гг.',
+            title: 'Размыв мостов и ирригационных головных сооружений',
+            desc: 'Высокая мутность и насыщенность потока крупным галечником неоднократно выводили из строя водозаборные узлы.'
+          }
+        ],
+        geologicalFact: {
+          title: 'Эффект «орографического барьера»',
+          text: 'Ала-Букинская котловина зажата между мощными отрогами Чаткальского и Кураминского хребтов. Влажные воздушные массы, приходящие с запада, упираются в горную стену, резко поднимаются вверх, охлаждаются и выливаются концентрированными ливнями именно на этом участке.',
+          metrics: [
+            { label: 'Уклон русел', value: 'до 15–25°' },
+            { label: 'Пик осадков', value: 'Май – Июль' },
+            { label: 'Граница с РУз', value: 'Трансграничные реки' }
+          ]
+        },
+        protection: [
+          'Возведение железобетонных селепропускных лотков и защитных дамб вдоль русел Ала-Буки и Кассан-Сая.',
+          'Раннее оповещение жителей приграничных сел о формировании грозовых фронтов в горах Чаткала.',
+          'Запрет на возведение жилых домов в водоохранной зоне пересыхающих горных рек.'
+        ]
+      },
+      {
+        id: 'jalal-abad-manas',
+        regionTag: 'Джалал-Абадская область',
+        name: 'Город Джалал-Абад (Манас)',
+        subtitle: 'Административный центр на стыке тектонических разломов и термальных вод',
+        category: 'Сейсмичность',
+        categoryKey: 'seismic',
+        riskLevel: 'Умеренный',
+        riskScore: 72,
+        coords: '40.945° с.ш., 72.993° в.д.',
+        elevation: '760 – 850 м',
+        svgX: 575,
+        svgY: 405,
+        summary: 'Крупнейший город области, расположенный в предгорной долине реки Кугарт. Основные риски связаны с региональной сейсмичностью и паводковыми каналами.',
+        realEvents: [
+          {
+            year: 'Октябрь – Декабрь 2026 г.',
+            title: 'Ощутимые региональные землетрясения',
+            desc: 'Жители города ощутили серию подземных толчков силой 3,5–5 баллов от очагов в Ферганской долине и на южных склонах хребта. Системы оповещения и службы гражданской защиты переводились в режим повышенной готовности.'
+          },
+          {
+            year: 'Весна 2024 – 2026 гг.',
+            title: 'Локальные подтопления арычной сети при ливнях',
+            desc: 'Во время залповых весенних дождей вода со склонов горы Айып-Булак переполняла городские арыки и коллекторы.'
+          }
+        ],
+        geologicalFact: {
+          title: 'Тектонический разлом как источник здоровья и энергии',
+          text: 'Город стоит прямо над зоной глубинного тектонического разлома на выходе из предгорий. Именно эта геологическая трещина выводит на поверхность знаменитые термальные и минеральные источники курорта Джалал-Абад (температура воды до +44 °C), но она же требует строгих стандартов сейсмостойкого строительства (расчет на 8–9 баллов).',
+          metrics: [
+            { label: 'Сейсмическая зона', value: '8–9 баллов' },
+            { label: 'Температура вод', value: 'до +44 °C' },
+            { label: 'Высота над у.м.', value: '~780 м' }
+          ]
+        },
+        protection: [
+          'Обязательный сейсмический контроль всех многоэтажных новостроек и социальных объектов города.',
+          'Регулярная очистка магистральных каналов и ливневых коллекторов от бытового мусора и ила.',
+          'Развернутая сеть пунктов сбора пострадавшего населения в парках и на стадионах города.'
+        ]
+      },
+      {
+        id: 'cholpon-ata',
+        regionTag: 'Иссык-Кульская область (Спецблок)',
+        name: 'Чолпон-Ата и северный берег Иссык-Куля',
+        subtitle: 'Сравнительный гео-профиль: ледниковые сели Кюнгёй-Ала-Тоо и сейсмика котловины',
+        category: 'Сели и паводки',
+        categoryKey: 'flood',
+        riskLevel: 'Высокий',
+        riskScore: 81,
+        coords: '42.649° с.ш., 77.082° в.д.',
+        elevation: '1 620 – 1 700 м',
+        svgX: 830,
+        svgY: 135,
+        isSpecialRegion: true,
+        summary: 'Курортная столица Кыргызстана на северном берегу озера Иссык-Куль. В отличие от лёссовых оползней Джалал-Абада, здесь доминируют гляциальные (ледниковые) сели и высокогорная сейсмичность.',
+        realEvents: [
+          {
+            year: 'Август 2024 г. и Лето 2026 г.',
+            title: 'Селевые потоки в Иссык-Кульском районе',
+            desc: 'Интенсивное таяние высокогорных ледников и летние ливни на хребте Кюнгёй-Ала-Тоо вызывали сход мощных селей в районе Чолпон-Аты и соседних сел (Бостери, Темировка), с подтоплением пансионатов и размывом участков кольцевой автодороги.'
+          },
+          {
+            year: '1911 г. и 1970 г.',
+            title: 'Кеминское (1911) и Сарыкамышское (1970) землетрясения',
+            desc: 'Северное Прииссыккулье входит в 9-балльную сейсмическую зону: мощнейшее Кеминское землетрясение 1911 года (М 8.2) вызвало гигантские обвалы на склонах Кюнгёй-Ала-Тоо.'
+          }
+        ],
+        geologicalFact: {
+          title: 'Сравнение с Джалал-Абадом: ледники против лёссов',
+          text: 'Если в Джалал-Абаде главные катастрофы провоцируют мягкие лёссовые склоны и дождевые адыры, то в Чолпон-Ате угроза формируется на высоте 3 500–4 200 метров в зоне моренно-ледниковых озер хребта Кюнгёй-Ала-Тоо. При прорыве моренной перемычки поток камней и ледяной воды стремительно спускается по коротким крутым ущельям прямо к озеру Иссык-Куль.',
+          metrics: [
+            { label: 'Хребет-источник', value: 'Кюнгёй-Ала-Тоо' },
+            { label: 'Сейсмичность', value: 'до 9 баллов' },
+            { label: 'Тип селей', value: 'Гляциально-ливневые' }
+          ]
+        },
+        protection: [
+          'Аэровизуальный и спутниковый мониторинг прорывоопасных высокогорных озер в ущельях Чолпон-Ата и Чон-Ак-Суу.',
+          'Строительство селехранилищ и мостовых переходов с увеличенной пропускной способностью на трассе Балыкчы — Каракол.',
+          'Экологический контроль береговой зоны озера Иссык-Куль для недопущения попадания селевых загрязнений в акваторию.'
+        ]
+      }
+    ];
+
+    /**
+     * Глобальная хроника крупнейших ЧС региона
+     */
+    const CHRONICLE_EVENTS = [
+      {
+        date: '2 ноября 1946 г.',
+        locationId: 'sary-chelek',
+        locationName: 'Чаткальский хребет / Сары-Челек',
+        type: 'Сейсмичность',
+        badgeColor: 'purple',
+        title: 'Чаткальское землетрясение (Магнитуда 7,5 / 9–10 баллов)',
+        description: 'Одна из крупнейших сейсмических катастроф Центральной Азии. В эпицентральной зоне образовались разломы шириной до 20 метров, сошли миллионы кубометров скальных обвалов, перекрывших горные долины. В Джалал-Абаде и Базар-Коргоне сила толчков достигала 6–7 баллов.'
+      },
+      {
+        date: '16 апреля 1958 г.',
+        locationId: 'mailuu-suu',
+        locationName: 'Город Майлуу-Суу',
+        type: 'Техногенные риски',
+        badgeColor: 'amber',
+        title: 'Прорыв дамбы уранового хвостохранилища №7',
+        description: 'Сочетание аномальных ливней и сейсмических подвижек привело к разрушению дамбы могильника. В реку Майлуу-Суу попало около 600 тыс. м³ радиоактивной пульпы, что стало крупнейшим техногенным уроком для всего региона.'
+      },
+      {
+        date: 'Апрель 2017 г.',
+        locationId: 'mailuu-suu',
+        locationName: 'Майлуу-Суу (с. Сары-Бээ)',
+        type: 'Оползни и обвалы',
+        badgeColor: 'red',
+        title: 'Оползень объемом 1,75 млн м³ перекрыл реку Майлуу-Суу',
+        description: 'Гигантская масса грунта заблокировала горную реку, создав угрозу затопления соседних урановых хвостохранилищ. Спасатели МЧС в экстренном порядке пробили обводной канал и предотвратили прорыв.'
+      },
+      {
+        date: 'Июль 2024 г.',
+        locationId: 'bazar-korgon-arstanbap',
+        locationName: 'Базар-Коргон, Ноокен и Иссык-Куль',
+        type: 'Сели и паводки',
+        badgeColor: 'cyan',
+        title: 'Летняя волна разрушительных грязекаменных селей',
+        description: 'Аномальные июльские ливни вызвали одновременный сход селей в предгорьях Джалал-Абадской области и на северном берегу Иссык-Куля (Чолпон-Ата), повредив дороги, мосты и десятки жилых домов.'
+      },
+      {
+        date: 'Май – Июль 2026 г.',
+        locationId: 'nooken-kochkor-ata',
+        locationName: 'Ноокен, Кочкор-Ата, Ала-Бука',
+        type: 'Сели и паводки',
+        badgeColor: 'cyan',
+        title: 'Режим ЧС в Ноокенском районе: затоплено свыше 440 дворов',
+        description: 'Серия мощнейших ливневых паводков обрушилась на Кочкор-Ату, Ноокен и Ала-Букинский район (русло Ак-Ата). Водой и грязью были залиты сотни приусадебных участков, разрушены внутрихозяйственные мосты и дороги.'
+      },
+      {
+        date: 'Октябрь – Декабрь 2026 г.',
+        locationId: 'suzak',
+        locationName: 'Сузак, Базар-Коргон, Джалал-Абад',
+        type: 'Сейсмичность',
+        badgeColor: 'purple',
+        title: 'Серия осенних землетрясений в Ферганской долине',
+        description: 'Подземные толчки вызвали образование трещин в стенах ряда школ и жилых домов Сузакского и Базар-Коргонского районов, подтвердив необходимость строгого сейсмоконтроля и укрепления склонов.'
+      }
+    ];
+
+    /**
+     * Состояние приложения
+     */
+    let state = {
+      currentView: 'home', // 'home' | 'locations' | 'chronicle' | 'safety' | 'dossier'
+      selectedLocationId: 'mailuu-suu',
+      activeFilter: 'all', // 'all' | 'flood' | 'landslide' | 'seismic' | 'tech'
+      hoveredLocationId: null
+    };
+
+    /**
+     * Вспомогательные функции для стилизации категорий и уровней риска
+     */
+    function getCategoryMeta(key) {
+      const map = {
+        flood: {
+          label: 'Сели и паводки',
+          color: '#06b6d4', // cyan-500
+          bgClass: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40',
+          dotClass: 'bg-cyan-400'
+        },
+        landslide: {
+          label: 'Оползни и обвалы',
+          color: '#ef4444', // red-500
+          bgClass: 'bg-red-500/15 text-red-300 border-red-500/40',
+          dotClass: 'bg-red-400'
+        },
+        seismic: {
+          label: 'Сейсмичность',
+          color: '#a855f7', // purple-500
+          bgClass: 'bg-purple-500/15 text-purple-300 border-purple-500/40',
+          dotClass: 'bg-purple-400'
+        },
+        tech: {
+          label: 'Техногенные риски',
+          color: '#f59e0b', // amber-500
+          bgClass: 'bg-amber-500/15 text-amber-300 border-amber-500/40',
+          dotClass: 'bg-amber-400'
+        }
+      };
+      return map[key] || map.flood;
+    }
+
+    function getRiskBadgeClass(level) {
+      if (level === 'Критический') return 'bg-red-500/20 text-red-300 border-red-500/50';
+      if (level === 'Высокий') return 'bg-amber-500/20 text-amber-300 border-amber-500/50';
+      return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/50';
+    }
+
+    /**
+     * Навигация по разделам и страницам-досье
+     */
+    function navigateTo(view, locationId = null) {
+      state.currentView = view;
+      if (locationId) {
+        state.selectedLocationId = locationId;
+      }
+      updateNavButtons();
+      renderApp();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function openDossier(locationId) {
+      navigateTo('dossier', locationId);
+    }
+
+    function openRandomDossier() {
+      const candidates = LOCATIONS_DATA.filter(l => l.id !== state.selectedLocationId);
+      const randomLoc = candidates[Math.floor(Math.random() * candidates.length)];
+      openDossier(randomLoc.id);
+    }
+
+    function setFilter(filterKey) {
+      state.activeFilter = filterKey;
+      renderApp();
+    }
+
+    function selectMarkerOnMap(locationId) {
+      state.selectedLocationId = locationId;
+      renderApp();
+    }
+
+    function toggleMobileMenu() {
+      const menu = document.getElementById('mobile-menu');
+      menu.classList.toggle('hidden');
+    }
+
+    function updateNavButtons() {
+      const views = ['home', 'locations', 'chronicle', 'safety'];
+      views.forEach(v => {
+        const btn = document.getElementById(`nav-${v}`);
+        if (!btn) return;
+        const isActive = (state.currentView === v) || (state.currentView === 'dossier' && v === 'locations');
+        if (isActive) {
+          btn.className = 'nav-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20 transition-all';
+        } else {
+          btn.className = 'nav-btn px-3.5 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-slate-800/80 transition-all';
+        }
+      });
+    }
+
+    /**
+     * Генерация интерактивной SVG-карты Джалал-Абадской области + врезка Иссык-Куля (Чолпон-Ата)
+     */
+    function renderInteractiveMapSVG(filteredLocations) {
+      const selectedLoc = LOCATIONS_DATA.find(l => l.id === state.selectedLocationId) || filteredLocations[0] || LOCATIONS_DATA[0];
+
+      const markersSVG = filteredLocations.map(loc => {
+        const meta = getCategoryMeta(loc.categoryKey);
+        const isSelected = loc.id === selectedLoc.id;
+        const isCritical = loc.riskLevel === 'Критический';
+
+        return `
+          <g class="marker-group" onclick="selectMarkerOnMap('${loc.id}')" ondblclick="openDossier('${loc.id}')">
+            ${isCritical || isSelected ? `
+              <circle cx="${loc.svgX}" cy="${loc.svgY}" r="${isSelected ? 18 : 13}" fill="${meta.color}" opacity="0.35" class="marker-pulse" />
+            ` : ''}
+            ${isSelected ? `
+              <circle cx="${loc.svgX}" cy="${loc.svgY}" r="16" fill="none" stroke="#ffffff" stroke-width="2" stroke-dasharray="3 2" />
+            ` : ''}
+            <circle cx="${loc.svgX}" cy="${loc.svgY}" r="${isSelected ? 9 : 7}" fill="${meta.color}" stroke="#060913" stroke-width="2.5" />
+            
+            <!-- Подпись точки на карте -->
+            <g transform="translate(${loc.svgX}, ${loc.svgY - (isSelected ? 16 : 13)})">
+              <rect x="-64" y="-18" width="128" height="19" rx="5" fill="${isSelected ? '#f8fafc' : 'rgba(15, 23, 42, 0.88)'}" stroke="${isSelected ? meta.color : 'rgba(71, 85, 105, 0.7)'}" stroke-width="1" />
+              <text x="0" y="-5" text-anchor="middle" font-size="9.5" font-weight="${isSelected ? '700' : '600'}" fill="${isSelected ? '#0f172a' : '#f1f5f9'}" font-family="Inter, sans-serif">
+                ${loc.name.split(' ')[0].replace(',', '')}${loc.id === 'nooken-kochkor-ata' ? ' / Кочкор-Ата' : ''}${loc.id === 'bazar-korgon-arstanbap' ? ' / Арстанбап' : ''}
+              </text>
+            </g>
+          </g>
+        `;
+      }).join('');
+
+      return `
+        <div class="relative w-full bg-slate-950/90 rounded-2xl border border-slate-800 overflow-hidden shadow-2xl">
+          <!-- Верхняя инфо-строка над картой -->
+          <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-slate-900/90 border-b border-slate-800 text-xs">
+            <div class="flex items-center gap-2 text-slate-300">
+              <span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+              <span class="font-medium">Интерактивная схема рисков (нажмите на маркер для предпросмотра или откройте досье)</span>
+            </div>
+            <div class="font-mono text-slate-400">Масштаб: Региональный + Врезка Иссык-Куль</div>
+          </div>
+
+          <!-- Основное полотно SVG карты -->
+          <div class="relative w-full aspect-[16/10] min-h-[340px] max-h-[540px]">
+            <svg viewBox="0 0 960 540" class="w-full h-full select-none" preserveAspectRatio="xMidYMid meet">
+              <defs>
+                <!-- Градиенты рельефа и водоемов -->
+                <radialGradient id="regionGlow" cx="45%" cy="50%" r="55%">
+                  <stop offset="0%" stop-color="#1e293b" stop-opacity="0.9" />
+                  <stop offset="100%" stop-color="#090d16" stop-opacity="0.95" />
+                </radialGradient>
+                <linearGradient id="riverGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#0284c7" />
+                  <stop offset="100%" stop-color="#22d3ee" />
+                </linearGradient>
+                <pattern id="topoLines" width="40" height="40" patternUnits="userSpaceOnUse">
+                  <path d="M 0 20 Q 10 10, 20 20 T 40 20" fill="none" stroke="rgba(148, 163, 184, 0.07)" stroke-width="1"/>
+                </pattern>
+              </defs>
+
+              <!-- Фон -->
+              <rect width="960" height="540" fill="#060913" />
+              <rect width="960" height="540" fill="url(#topoLines)" />
+
+              <!-- Координатная сетка -->
+              <g stroke="rgba(51, 65, 85, 0.35)" stroke-width="1" stroke-dasharray="4 4">
+                <line x1="160" y1="0" x2="160" y2="540" />
+                <line x1="360" y1="0" x2="360" y2="540" />
+                <line x1="560" y1="0" x2="560" y2="540" />
+                <line x1="720" y1="0" x2="720" y2="540" />
+                <line x1="0" y1="140" x2="720" y2="140" />
+                <line x1="0" y1="280" x2="720" y2="280" />
+                <line x1="0" y1="420" x2="720" y2="420" />
+              </g>
+
+              <!-- Подписи географических ориентиров -->
+              <text x="95" y="430" fill="#475569" font-size="13" font-weight="700" letter-spacing="2" font-family="Inter, sans-serif">УЗБЕКИСТАН</text>
+              <text x="95" y="447" fill="#334155" font-size="10" font-family="Inter, sans-serif">(Ферганская долина)</text>
+              <text x="580" y="510" fill="#475569" font-size="12" font-weight="600" letter-spacing="1.5">ОШСКАЯ ОБЛАСТЬ</text>
+              <text x="590" y="70" fill="#475569" font-size="11" font-weight="600" letter-spacing="1">НАРЫНСКАЯ / ТАЛАССКАЯ ОБЛ.</text>
+
+              <!-- СТИЛИЗОВАННЫЙ КОНТУР ДЖАЛАЛ-АБАДСКОЙ ОБЛАСТИ -->
+              <path d="M 110,260 
+                       L 165,205 L 235,175 L 285,130 L 365,115 L 455,95 L 555,105 L 645,145 
+                       L 685,220 L 665,305 L 635,380 L 595,455 L 510,465 L 445,425 L 365,420 
+                       L 315,365 L 245,355 L 175,335 L 120,305 Z"
+                    fill="url(#regionGlow)" 
+                    stroke="#38bdf8" 
+                    stroke-opacity="0.45" 
+                    stroke-width="2.5" />
+
+              <!-- Горные хребты (стилизация рельефа) -->
+              <g fill="none" stroke="rgba(148, 163, 184, 0.22)" stroke-width="1.5">
+                <!-- Чаткальский хребет -->
+                <path d="M 175,240 L 200,210 L 225,235 L 255,195 L 285,225 L 315,180 L 345,215" />
+                <!-- Ферганский хребет -->
+                <path d="M 540,210 L 565,180 L 590,215 L 615,185 L 640,235 L 625,275 L 650,310 L 615,355" />
+                <text x="200" y="162" fill="#64748b" stroke="none" font-size="10" font-style="italic">Чаткальский хребет</text>
+                <text x="545" y="255" fill="#64748b" stroke="none" font-size="10" font-style="italic" transform="rotate(35 545 255)">Ферганский хребет</text>
+              </g>
+
+              <!-- Токтогульское водохранилище -->
+              <path d="M 465,150 Q 495,142 520,158 Q 515,182 480,180 Q 458,172 465,150 Z"
+                    fill="#0284c7" fill-opacity="0.55" stroke="#38bdf8" stroke-width="1.5" />
+              <text x="492" y="138" text-anchor="middle" fill="#7dd3fc" font-size="9.5" font-weight="600">Токтогульское вдхр.</text>
+
+              <!-- Озеро Сары-Челек -->
+              <ellipse cx="295" cy="185" rx="9" ry="5" transform="rotate(-25 295 185)" fill="#22d3ee" fill-opacity="0.8" />
+
+              <!-- Речная сеть: Река Нарын и Кара-Дарья -->
+              <path d="M 630,155 Q 550,155 495,165 Q 455,215 440,280 Q 425,355 345,405"
+                    fill="none" stroke="url(#riverGrad)" stroke-width="2.5" stroke-linecap="round" opacity="0.75" />
+              <text x="415" y="252" fill="#38bdf8" font-size="9.5" font-weight="600" transform="rotate(-68 415 252)">р. Нарын</text>
+
+              <!-- Река Майлуу-Суу -->
+              <path d="M 405,270 Q 395,315 375,395" fill="none" stroke="#38bdf8" stroke-width="1.5" opacity="0.6" />
+
+              <!-- Стратегическая трасса Бишкек — Ош -->
+              <path d="M 525,95 Q 495,140 485,165 Q 455,235 442,305 Q 420,375 495,415 Q 555,425 595,465"
+                    fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="6 4" opacity="0.75" />
+              <text x="458" y="348" fill="#fbbf24" font-size="9" font-weight="600" transform="rotate(24 458 348)">Трасса Бишкек — Ош</text>
+
+              <!-- ПРАВАЯ ВРЕЗКА: СЕВЕРНЫЙ БЕРЕГ ИССЫК-КУЛЯ (ЧОЛПОН-АТА) -->
+              <g transform="translate(715, 24)">
+                <rect x="0" y="0" width="225" height="215" rx="14" fill="rgba(15, 23, 42, 0.92)" stroke="#334155" stroke-width="1.5" />
+                <text x="14" y="22" fill="#94a3b8" font-size="10" font-weight="700" letter-spacing="0.8">СПЕЦБЛОК: ИССЫК-КУЛЬ</text>
+                <line x1="14" y1="30" x2="211" y2="30" stroke="#1e293b" stroke-width="1" />
+                
+                <!-- Хребет Кюнгёй-Ала-Тоо -->
+                <path d="M 20,75 L 55,52 L 95,70 L 135,48 L 175,68 L 205,55" fill="none" stroke="#64748b" stroke-width="1.5" />
+                <text x="112" y="44" text-anchor="middle" fill="#64748b" font-size="9">хр. Кюнгёй-Ала-Тоо</text>
+
+                <!-- Акватория озера Иссык-Куль -->
+                <path d="M 22,125 Q 112,102 202,122 Q 192,175 112,178 Q 32,175 22,125 Z"
+                      fill="#0369a1" fill-opacity="0.45" stroke="#38bdf8" stroke-width="1.5" />
+                <text x="112" y="152" text-anchor="middle" fill="#7dd3fc" font-size="11" font-weight="700" letter-spacing="1">ОЗ. ИССЫК-КУЛЬ</text>
+                <text x="112" y="198" text-anchor="middle" fill="#64748b" font-size="9">Сравнительный анализ угроз</text>
+              </g>
+
+              <!-- МАРКЕРЫ ВСЕХ ЛОКАЦИЙ -->
+              ${markersSVG}
+            </svg>
+
+            <!-- Всплывающая мини-карточка выбранного объекта поверх правого нижнего угла карты -->
+            <div class="hidden lg:block absolute bottom-4 right-4 w-80 glass-panel rounded-2xl p-4 shadow-2xl border border-slate-700/80">
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <span class="px-2 py-0.5 rounded text-[10px] font-semibold border ${getCategoryMeta(selectedLoc.categoryKey).bgClass}">
+                  ${selectedLoc.category}
+                </span>
+                <span class="px-2 py-0.5 rounded text-[10px] font-mono border ${getRiskBadgeClass(selectedLoc.riskLevel)}">
+                  Риск: ${selectedLoc.riskLevel}
+                </span>
+              </div>
+              <h4 class="text-base font-bold text-white leading-snug">${selectedLoc.name}</h4>
+              <p class="text-xs text-slate-400 font-mono mt-0.5 mb-2">${selectedLoc.coords}</p>
+              <p class="text-xs text-slate-300 line-clamp-3 mb-3 leading-relaxed">${selectedLoc.summary}</p>
+              <button onclick="openDossier('${selectedLoc.id}')" class="w-full py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-lg shadow-amber-500/20">
+                <span>Открыть полное досье локации</span>
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Мобильная/планшетная панель выбранного объекта под картой -->
+          <div class="lg:hidden p-4 bg-slate-900/95 border-t border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2 mb-1">
+                <span class="px-2 py-0.5 rounded text-[10px] font-semibold border ${getCategoryMeta(selectedLoc.categoryKey).bgClass}">${selectedLoc.category}</span>
+                <span class="text-xs font-mono text-slate-400">${selectedLoc.coords}</span>
+              </div>
+              <h4 class="text-base font-bold text-white">${selectedLoc.name}</h4>
+              <p class="text-xs text-slate-300 mt-0.5">${selectedLoc.summary}</p>
+            </div>
+            <button onclick="openDossier('${selectedLoc.id}')" class="shrink-0 py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 transition">
+              <span>Открыть досье</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * ЭКРАН 1: ГЛАВНАЯ СТРАНИЦА (HERO + КАРТА + ФИЛЬТРЫ + СЕТКА ДОСЬЕ)
+     */
+    function renderHomeView() {
+      const filteredLocations = state.activeFilter === 'all'
+        ? LOCATIONS_DATA
+        : LOCATIONS_DATA.filter(l => l.categoryKey === state.activeFilter);
+
+      const filters = [
+        { key: 'all', label: 'Все объекты (9)', dot: 'bg-white' },
+        { key: 'flood', label: 'Сели и паводки', dot: 'bg-cyan-400' },
+        { key: 'landslide', label: 'Оползни и обвалы', dot: 'bg-red-400' },
+        { key: 'seismic', label: 'Сейсмичность', dot: 'bg-purple-400' },
+        { key: 'tech', label: 'Техногенные риски', dot: 'bg-amber-400' }
+      ];
+
+      return `
+        <div class="view-animate space-y-8">
+          <!-- HERO БЛОК -->
+          <section class="relative rounded-3xl glass-panel p-6 sm:p-8 lg:p-10 overflow-hidden">
+            <div class="absolute -top-24 -right-24 w-72 h-72 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="absolute -bottom-24 -left-24 w-72 h-72 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+            <div class="relative z-10 grid lg:grid-cols-12 gap-6 items-center">
+              <div class="lg:col-span-8 space-y-4">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-medium">
+                  <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+                  <span>Интерактивный мультимедийный атлас безопасности</span>
+                </div>
+                <h1 class="text-2xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white leading-tight">
+                  Чрезвычайные ситуации и география <span class="text-transparent bg-clip-text bg-gradient-to-r from-amber-400 via-orange-400 to-red-500">Джалал-Абадской области</span>
+                </h1>
+                <p class="text-sm sm:text-base text-slate-300 max-w-3xl leading-relaxed">
+                  Исследуйте карту природных и техногенных очагов региона — от урановых хвостохранилищ Майлуу-Суу и лёссовых оползней Сузака до лесов Арстанбапа, озера Сары-Челек, Токтогульского каскада и сравнительного профиля Чолпон-Аты. Нажимайте на любую локацию, чтобы перейти в её подробное досье.
+                </p>
+                <div class="flex flex-wrap gap-3 pt-2">
+                  <button onclick="openDossier('mailuu-suu')" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition shadow-lg shadow-amber-500/20 flex items-center gap-2">
+                    <span>Начать экспедицию по локациям</span>
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+                  </button>
+                  <button onclick="navigateTo('chronicle')" class="px-5 py-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 font-semibold text-sm border border-slate-700 transition">
+                    Хроника реальных ЧС (1946–2026)
+                  </button>
+                </div>
+              </div>
+
+              <!-- Ключевые метрики региона -->
+              <div class="lg:col-span-4 grid grid-cols-2 gap-3">
+                <div class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800">
+                  <div class="text-2xl sm:text-3xl font-extrabold text-red-400 font-mono">1 020+</div>
+                  <div class="text-xs text-slate-400 mt-1">Опасных природных участков в области</div>
+                </div>
+                <div class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800">
+                  <div class="text-2xl sm:text-3xl font-extrabold text-amber-400 font-mono">9–10 б.</div>
+                  <div class="text-xs text-slate-400 mt-1">Макс. сейсмическая интенсивность</div>
+                </div>
+                <div class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800">
+                  <div class="text-2xl sm:text-3xl font-extrabold text-cyan-400 font-mono">23</div>
+                  <div class="text-xs text-slate-400 mt-1">Хвостохранилища в Майлуу-Суу</div>
+                </div>
+                <div class="p-4 rounded-2xl bg-slate-900/90 border border-slate-800">
+                  <div class="text-2xl sm:text-3xl font-extrabold text-emerald-400 font-mono">9 зон</div>
+                  <div class="text-xs text-slate-400 mt-1">Интерактивных досье на портале</div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ПАНЕЛЬ ФИЛЬТРОВ УГРОЗ -->
+          <section class="space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <h2 class="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+                <span>Фильтр типов угроз на карте и в каталоге</span>
+              </h2>
+              <div class="flex flex-wrap gap-2">
+                ${filters.map(f => {
+                  const active = state.activeFilter === f.key;
+                  return `
+                    <button onclick="setFilter('${f.key}')" class="px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 border transition ${
+                      active
+                        ? 'bg-slate-100 text-slate-950 border-white shadow-md'
+                        : 'bg-slate-900/90 text-slate-300 border-slate-800 hover:border-slate-600'
+                    }">
+                      <span class="w-2 h-2 rounded-full ${f.dot}"></span>
+                      <span>${f.label}</span>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <!-- ИНТЕРАКТИВНАЯ КАРТА -->
+            ${renderInteractiveMapSVG(filteredLocations)}
+          </section>
+
+          <!-- КАТАЛОГ ЛОКАЦИЙ ДЛЯ ПЕРЕХОДА В ДОСЬЕ -->
+          <section class="space-y-4 pt-2">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="text-xl sm:text-2xl font-bold text-white">Локации и районы для глубокого изучения</h2>
+                <p class="text-xs sm:text-sm text-slate-400 mt-0.5">Нажмите на любую карточку, чтобы открыть полноценную страницу-досье с историей ЧС и геологическими фактами</p>
+              </div>
+            </div>
+
+            <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              ${filteredLocations.map((loc, idx) => {
+                const meta = getCategoryMeta(loc.categoryKey);
+                return `
+                  <article onclick="openDossier('${loc.id}')" class="group cursor-pointer rounded-2xl glass-panel hover:border-amber-500/60 p-5 flex flex-col justify-between transition-all duration-300 hover:-translate-y-1 shadow-lg">
+                    <div>
+                      <div class="flex items-center justify-between gap-2 mb-3">
+                        <span class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${meta.bgClass}">
+                          ${loc.category}
+                        </span>
+                        <span class="px-2 py-0.5 rounded text-[11px] font-mono border ${getRiskBadgeClass(loc.riskLevel)}">
+                          ${loc.riskLevel}
+                        </span>
+                      </div>
+
+                      <div class="text-[11px] font-mono text-slate-400 mb-1">${loc.regionTag}</div>
+                      <h3 class="text-lg font-bold text-white group-hover:text-amber-400 transition-colors">${loc.name}</h3>
+                      <p class="text-xs text-slate-400 mt-1 mb-3 line-clamp-2">${loc.subtitle}</p>
+                      <p class="text-xs text-slate-300 leading-relaxed line-clamp-3 mb-4">${loc.summary}</p>
+                    </div>
+
+                    <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between">
+                      <span class="text-[11px] font-mono text-slate-500">${loc.elevation}</span>
+                      <span class="inline-flex items-center gap-1 text-xs font-bold text-amber-400 group-hover:translate-x-1 transition-transform">
+                        <span>Открыть досье</span>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+                      </span>
+                    </div>
+                  </article>
+                `;
+              }).join('')}
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    /**
+     * ЭКРАН 2: ОТДЕЛЬНАЯ СТРАНИЦА-ДОСЬЕ КОНКРЕТНОЙ ЛОКАЦИИ
+     */
+    function renderDossierView() {
+      const currentIndex = LOCATIONS_DATA.findIndex(l => l.id === state.selectedLocationId);
+      const loc = LOCATIONS_DATA[currentIndex >= 0 ? currentIndex : 0];
+      const prevLoc = LOCATIONS_DATA[(currentIndex - 1 + LOCATIONS_DATA.length) % LOCATIONS_DATA.length];
+      const nextLoc = LOCATIONS_DATA[(currentIndex + 1) % LOCATIONS_DATA.length];
+      const meta = getCategoryMeta(loc.categoryKey);
+
+      return `
+        <div class="view-animate space-y-6">
+          <!-- Хлебные крошки и верхняя навигация по досье -->
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <button onclick="navigateTo('home')" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 text-xs sm:text-sm font-semibold border border-slate-700 transition">
+              <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+              <span>Назад к интерактивной карте</span>
+            </button>
+
+            <div class="flex items-center gap-2 text-xs font-mono text-slate-400">
+              <span>Досье ${currentIndex + 1} из ${LOCATIONS_DATA.length}</span>
+            </div>
+          </div>
+
+          <!-- БЫСТРЫЙ ПЕРЕКЛЮЧАТЕЛЬ МЕЖДУ ВСЕМИ 9 ЛОКАЦИЯМИ -->
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-2">
+            ${LOCATIONS_DATA.map(item => {
+              const active = item.id === loc.id;
+              return `
+                <button onclick="openDossier('${item.id}')" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium border transition ${
+                  active
+                    ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold'
+                    : 'bg-slate-900/80 text-slate-400 border-slate-800 hover:text-white hover:border-slate-600'
+                }">
+                  ${item.name.split(' (')[0]}
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- ШАПКА СТРАНИЦЫ-ДОСЬЕ (ГЕОГРАФИЧЕСКИЙ ПАСПОРТ) -->
+          <section class="rounded-3xl glass-panel p-6 sm:p-8 border border-slate-700/80 relative overflow-hidden">
+            <div class="flex flex-wrap items-center gap-2.5 mb-3">
+              <span class="px-3 py-1 rounded-lg text-xs font-semibold border ${meta.bgClass}">
+                ${loc.category}
+              </span>
+              <span class="px-3 py-1 rounded-lg text-xs font-mono border ${getRiskBadgeClass(loc.riskLevel)}">
+                Уровень риска: ${loc.riskLevel} (${loc.riskScore}/100)
+              </span>
+              <span class="px-3 py-1 rounded-lg text-xs font-mono bg-slate-800 text-slate-300 border border-slate-700">
+                ${loc.regionTag}
+              </span>
+            </div>
+
+            <h1 class="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">${loc.name}</h1>
+            <p class="text-sm sm:text-lg text-amber-400/90 font-medium mt-1">${loc.subtitle}</p>
+            <p class="text-sm sm:text-base text-slate-300 mt-4 max-w-4xl leading-relaxed">${loc.summary}</p>
+
+            <!-- Географический паспорт (4 карточки параметров) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-6 pt-6 border-t border-slate-800">
+              <div class="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800">
+                <div class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">Координаты</div>
+                <div class="text-sm font-mono font-bold text-white mt-1">${loc.coords}</div>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800">
+                <div class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">Высота над у.м.</div>
+                <div class="text-sm font-mono font-bold text-cyan-300 mt-1">${loc.elevation}</div>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800">
+                <div class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">Доминирующая угроза</div>
+                <div class="text-sm font-bold text-white mt-1">${loc.category}</div>
+              </div>
+              <div class="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800">
+                <div class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold mb-1.5">Индекс опасности</div>
+                <div class="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
+                  <div class="h-2.5 rounded-full ${loc.riskScore >= 90 ? 'bg-red-500' : loc.riskScore >= 80 ? 'bg-amber-500' : 'bg-emerald-500'}" style="width: ${loc.riskScore}%"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ОСНОВНОЙ КОНТЕНТ ДОСЬЕ В 2 КОЛОНКИ -->
+          <div class="grid lg:grid-cols-12 gap-6">
+            <!-- ЛЕВАЯ КОЛОНКА: РЕАЛЬНЫЕ ЧС И ХРОНИКА -->
+            <div class="lg:col-span-7 space-y-6">
+              <section class="rounded-3xl glass-panel p-6 sm:p-7">
+                <div class="flex items-center gap-2.5 mb-5">
+                  <div class="w-9 h-9 rounded-xl bg-red-500/15 border border-red-500/30 flex items-center justify-center text-red-400">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                  </div>
+                  <div>
+                    <h2 class="text-lg sm:text-xl font-bold text-white">Реальные ЧС и историческая хроника</h2>
+                    <p class="text-xs text-slate-400">Документально зафиксированные события в данной локации</p>
+                  </div>
+                </div>
+
+                <div class="space-y-4">
+                  ${loc.realEvents.map(ev => `
+                    <div class="p-4 sm:p-5 rounded-2xl bg-slate-950/75 border border-slate-800/90 hover:border-slate-700 transition">
+                      <span class="inline-block px-2.5 py-0.5 rounded-md bg-red-500/15 text-red-300 font-mono text-xs font-bold mb-2">
+                        ${ev.year}
+                      </span>
+                      <h3 class="text-base font-bold text-white mb-1.5">${ev.title}</h3>
+                      <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">${ev.desc}</p>
+                    </div>
+                  `).join('')}
+                </div>
+              </section>
+
+              <!-- ИНЖЕНЕРНАЯ ЗАЩИТА И РЕКОМЕНДАЦИИ -->
+              <section class="rounded-3xl glass-panel p-6 sm:p-7">
+                <div class="flex items-center gap-2.5 mb-4">
+                  <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                  </div>
+                  <div>
+                    <h2 class="text-lg sm:text-xl font-bold text-white">Инженерная защита и рекомендации МЧС</h2>
+                    <p class="text-xs text-slate-400">Меры снижения рисков и правила безопасности</p>
+                  </div>
+                </div>
+
+                <ul class="space-y-3">
+                  ${loc.protection.map(item => `
+                    <li class="flex items-start gap-3 p-3.5 rounded-xl bg-slate-900/80 border border-slate-800/80 text-xs sm:text-sm text-slate-200 leading-relaxed">
+                      <span class="mt-1 w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+                      <span>${item}</span>
+                    </li>
+                  `).join('')}
+                </ul>
+              </section>
+            </div>
+
+            <!-- ПРАВАЯ КОЛОНКА: УНИКАЛЬНЫЙ ГЕОЛОГИЧЕСКИЙ / ПРИРОДНЫЙ ФАКТ -->
+            <div class="lg:col-span-5 space-y-6">
+              <section class="rounded-3xl bg-gradient-to-b from-amber-500/15 via-slate-900/90 to-slate-950 p-6 sm:p-7 border border-amber-500/35 shadow-xl">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold mb-4">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                  <span>Уникальный геологический факт</span>
+                </div>
+
+                <h2 class="text-xl font-extrabold text-white leading-snug mb-3">${loc.geologicalFact.title}</h2>
+                <p class="text-xs sm:text-sm text-slate-200 leading-relaxed mb-6">${loc.geologicalFact.text}</p>
+
+                <!-- Инфографика / Ключевые показатели факта -->
+                <div class="space-y-2.5">
+                  <div class="text-[11px] uppercase tracking-wider text-amber-400/80 font-mono font-bold">Ключевые метрики объекта</div>
+                  <div class="grid grid-cols-1 gap-2.5">
+                    ${loc.geologicalFact.metrics.map(m => `
+                      <div class="flex items-center justify-between p-3.5 rounded-xl bg-slate-950/90 border border-slate-800">
+                        <span class="text-xs text-slate-400">${m.label}</span>
+                        <span class="text-sm font-mono font-extrabold text-amber-300">${m.value}</span>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              </section>
+
+              <!-- Карточка сравнительного контекста -->
+              <section class="rounded-3xl glass-panel p-6">
+                <h3 class="text-sm font-bold text-white mb-2">Хотите сравнить с другими зонами?</h3>
+                <p class="text-xs text-slate-400 leading-relaxed mb-4">
+                  Каждый район Кыргызстана обладает собственным профилем угроз: от лёссовых оползней юга до ледниковых селей северного Иссык-Куля.
+                </p>
+                <div class="flex flex-wrap gap-2">
+                  <button onclick="openDossier('cholpon-ata')" class="px-3 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 text-xs font-semibold transition">
+                    Сравнить с Чолпон-Атой
+                  </button>
+                  <button onclick="navigateTo('locations')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition">
+                    Таблица всех районов
+                  </button>
+                </div>
+              </section>
+            </div>
+          </div>
+
+          <!-- НИЖНЯЯ НАВИГАЦИЯ: ПРЕДЫДУЩАЯ / СЛЕДУЮЩАЯ ЛОКАЦИЯ -->
+          <section class="grid sm:grid-cols-2 gap-4 pt-4">
+            <button onclick="openDossier('${prevLoc.id}')" class="p-4 sm:p-5 rounded-2xl glass-panel hover:border-slate-600 text-left flex items-center justify-between gap-4 group transition">
+              <div>
+                <div class="text-xs text-slate-400 mb-1">← Предыдущая локация</div>
+                <div class="text-base font-bold text-white group-hover:text-amber-400 transition">${prevLoc.name}</div>
+              </div>
+              <span class="px-2.5 py-1 rounded text-[11px] font-mono bg-slate-900 text-slate-400">${prevLoc.category}</span>
+            </button>
+
+            <button onclick="openDossier('${nextLoc.id}')" class="p-4 sm:p-5 rounded-2xl glass-panel hover:border-amber-500/60 text-right flex items-center justify-between gap-4 group transition">
+              <span class="px-2.5 py-1 rounded text-[11px] font-mono bg-slate-900 text-slate-400">${nextLoc.category}</span>
+              <div>
+                <div class="text-xs text-amber-400 mb-1">Следующая локация →</div>
+                <div class="text-base font-bold text-white group-hover:text-amber-400 transition">${nextLoc.name}</div>
+              </div>
+            </button>
+          </section>
+        </div>
+      `;
+    }
+
+    /**
+     * ЭКРАН 3: ПОЛНЫЙ СПИСОК И СРАВНИТЕЛЬНАЯ МАТРИЦА ВСЕХ 9 ЛОКАЦИЙ
+     */
+    function renderLocationsListView() {
+      return `
+        <div class="view-animate space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h1 class="text-2xl sm:text-3xl font-extrabold text-white">Каталог и сравнение всех локаций</h1>
+              <p class="text-sm text-slate-400 mt-1">8 ключевых районов и городов Джалал-Абадской области + спецблок по Чолпон-Ате (Иссык-Куль)</p>
+            </div>
+            <button onclick="navigateTo('home')" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 self-start">
+              ← Вернуться на карту
+            </button>
+          </div>
+
+          <div class="rounded-3xl glass-panel overflow-hidden border border-slate-800">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-900/95 border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400 font-mono">
+                    <th class="py-4 px-5">Локация / Район</th>
+                    <th class="py-4 px-4">Главный тип угрозы</th>
+                    <th class="py-4 px-4">Уровень риска</th>
+                    <th class="py-4 px-4 hidden md:table-cell">Высота</th>
+                    <th class="py-4 px-5 text-right">Действие</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-800/70 text-sm">
+                  ${LOCATIONS_DATA.map(loc => {
+                    const meta = getCategoryMeta(loc.categoryKey);
+                    return `
+                      <tr onclick="openDossier('${loc.id}')" class="hover:bg-slate-900/70 cursor-pointer transition group">
+                        <td class="py-4 px-5">
+                          <div class="font-bold text-white group-hover:text-amber-400 transition">${loc.name}</div>
+                          <div class="text-xs text-slate-400">${loc.regionTag}</div>
+                        </td>
+                        <td class="py-4 px-4">
+                          <span class="px-2.5 py-1 rounded-lg text-xs font-semibold border ${meta.bgClass}">
+                            ${loc.category}
+                          </span>
+                        </td>
+                        <td class="py-4 px-4">
+                          <span class="px-2.5 py-1 rounded text-xs font-mono border ${getRiskBadgeClass(loc.riskLevel)}">
+                            ${loc.riskLevel} (${loc.riskScore}%)
+                          </span>
+                        </td>
+                        <td class="py-4 px-4 hidden md:table-cell font-mono text-xs text-slate-300">
+                          ${loc.elevation}
+                        </td>
+                        <td class="py-4 px-5 text-right">
+                          <button class="px-3.5 py-1.5 rounded-lg bg-amber-500/15 group-hover:bg-amber-500 text-amber-300 group-hover:text-slate-950 font-bold text-xs transition">
+                            Досье →
+                          </button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * ЭКРАН 4: ХРОНИКА РЕАЛЬНЫХ ЧРЕЗВЫЧАЙНЫХ СИТУАЦИЙ (1946–2026)
+     */
+    function renderChronicleView() {
+      return `
+        <div class="view-animate space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h1 class="text-2xl sm:text-3xl font-extrabold text-white">Хроника реальных катастроф и ЧС (1946–2026)</h1>
+              <p class="text-sm text-slate-400 mt-1">Ключевые исторические и современные события, сформировавшие карту рисков региона</p>
+            </div>
+            <button onclick="navigateTo('home')" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 self-start">
+              ← На карту области
+            </button>
+          </div>
+
+          <div class="relative border-l-2 border-slate-800 ml-3 sm:ml-6 space-y-6 pl-6 sm:pl-8 py-2">
+            ${CHRONICLE_EVENTS.map(ev => `
+              <div class="relative rounded-2xl glass-panel p-5 sm:p-6 hover:border-amber-500/40 transition">
+                <span class="absolute -left-[33px] sm:-left-[41px] top-6 w-4 h-4 rounded-full bg-amber-500 border-4 border-slate-950"></span>
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <div class="flex items-center gap-2">
+                    <span class="px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-mono text-xs font-bold">${ev.date}</span>
+                    <span class="text-xs text-slate-400 font-medium">• ${ev.locationName}</span>
+                  </div>
+                  <button onclick="openDossier('${ev.locationId}')" class="text-xs font-bold text-cyan-400 hover:text-cyan-300">
+                    Перейти в досье района →
+                  </button>
+                </div>
+                <h3 class="text-lg font-bold text-white mb-2">${ev.title}</h3>
+                <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">${ev.description}</p>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * ЭКРАН 5: ПАМЯТКА БЕЗОПАСНОСТИ МЧС КР
+     */
+    function renderSafetyView() {
+      const guides = [
+        {
+          title: 'При угрозе схода селя и паводка',
+          badge: 'Сели • Май – Июль',
+          color: 'cyan',
+          steps: [
+            'Следите за СМС-оповещениями МЧС КР о штормовых предупреждениях и ливнях в горах.',
+            'Если вы находитесь в ущелье или у русла реки (сая) и услышали глухой гул или увидели помутнение воды — немедленно поднимайтесь вверх по склону минимум на 30–50 метров.',
+            'Заранее очищайте арыки и водоотводные каналы возле своего дома от веток и мусора.',
+            'При эвакуации отключите электричество, газ, возьмите документы и тревожный рюкзак.'
+          ]
+        },
+        {
+          title: 'В оползнеопасной зоне',
+          badge: 'Оползни • Весна / Осень',
+          color: 'red',
+          steps: [
+            'Обращайте внимание на признаки движения грунта: свежие трещины на дорогах и стенах домов, перекос дверей, наклон деревьев («пьяный лес»), помутнение воды в родниках.',
+            'Не игнорируйте официальные предписания МЧС об отселении из опасных участков Сузакского, Базар-Коргонского и Аксыйского районов.',
+            'Запрещается подрезать подошву склона при строительстве и проводить избыточный полив огородов на крутых откосах.'
+          ]
+        },
+        {
+          title: 'При землетрясении в горной и городской местности',
+          badge: 'Сейсмичность • 8–10 баллов',
+          color: 'purple',
+          steps: [
+            'Сохраняйте спокойствие: первые толчки длятся 15–40 секунд. Не пользуйтесь лифтом и не выбегайте на лестничные пролеты в многоэтажных домах во время тряски.',
+            'Займите безопасное место у капитальной внутренней стены, в дверном проеме или под прочным столом, защитив голову руками.',
+            'На улице отойдите подальше от зданий, линий электропередачи, крутых скальных обрывов и камнепадоопасных склонов.'
+          ]
+        },
+        {
+          title: 'На горных перевалах и трассе Бишкек — Ош',
+          badge: 'Лавины и камнепады',
+          color: 'amber',
+          steps: [
+            'Перед выездом в зимне-весенний период уточняйте обстановку на постах МЧС (ущелье Чычкан, перевал Ала-Бель).',
+            'Соблюдайте установленную дистанцию в 500 метров между автомобилями на лавиноопасных участках.',
+            'В случае затора не выезжайте на встречную полосу, чтобы не блокировать проезд снегоуборочной и спасательной техники.'
+          ]
+        }
+      ];
+
+      return `
+        <div class="view-animate space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h1 class="text-2xl sm:text-3xl font-extrabold text-white">Памятка безопасности МЧС Кыргызстана</h1>
+              <p class="text-sm text-slate-400 mt-1">Алгоритмы действий для жителей и туристов в горных и предгорных районах</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="px-4 py-2 rounded-xl bg-red-500/20 border border-red-500/40 text-red-300 font-mono text-xs font-bold">
+                SOS: 112 / МЧС: 161
+              </span>
+            </div>
+          </div>
+
+          <div class="grid md:grid-cols-2 gap-6">
+            ${guides.map(g => `
+              <div class="rounded-3xl glass-panel p-6 space-y-4">
+                <div class="flex items-center justify-between">
+                  <span class="px-3 py-1 rounded-lg text-xs font-mono font-bold bg-slate-800 text-amber-300 border border-slate-700">${g.badge}</span>
+                </div>
+                <h2 class="text-xl font-bold text-white">${g.title}</h2>
+                <ul class="space-y-2.5">
+                  ${g.steps.map((step, i) => `
+                    <li class="flex items-start gap-3 text-xs sm:text-sm text-slate-300 leading-relaxed">
+                      <span class="w-5 h-5 rounded-full bg-slate-800 text-amber-400 font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">${i + 1}</span>
+                      <span>${step}</span>
+                    </li>
+                  `).join('')}
+                </ul>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * Главный рендер-цикл приложения
+     */
+    function renderApp() {
+      const root = document.getElementById('app-root');
+      if (!root) return;
+
+      if (state.currentView === 'home') {
+        root.innerHTML = renderHomeView();
+      } else if (state.currentView === 'dossier') {
+        root.innerHTML = renderDossierView();
+      } else if (state.currentView === 'locations') {
+        root.innerHTML = renderLocationsListView();
+      } else if (state.currentView === 'chronicle') {
+        root.innerHTML = renderChronicleView();
+      } else if (state.currentView === 'safety') {
+        root.innerHTML = renderSafetyView();
+      }
+    }
+
+    // Инициализация при загрузке страницы
+    window.addEventListener('DOMContentLoaded', () => {
+      updateNavButtons();
+      renderApp();
+    });
+  </script>
+</body>
+</html>
